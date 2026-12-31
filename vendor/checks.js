@@ -1,8 +1,7 @@
 /**
  * What is wrong with a translated text, compared with the text it was translated from.
  *
- * For a Revma project the platform decides (App\Services\Translations\TranslationScan); `check` without a style is
- * the same list, held together by tests/js/fixtures/translation-checks.json. For translation files nobody else looks,
+ * For a Revma project the platform decides; `check` without a style is the same list. For translation files nobody else looks,
  * so the same questions are asked here, in the words of each kind of file: a placeholder is :name in Laravel,
  * %{name} in Rails, %1$s in an Android app.
  *

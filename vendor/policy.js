@@ -1,17 +1,15 @@
 /**
- * Revma Admin extension: client pre-check of a translation value (D-15).
+ * Revma Admin extension: what a translated text may contain.
  *
- * Mirrors the server policy; both are tested against tests/js/fixtures/admin-ext-value-policy.json.
- * The server remains the gate (T-29-28): this only gives the editor an answer before saving.
+ * For a Revma project the server decides, by the same rules: this only gives the person an answer before saving.
  *
  * Allowed: plain text, {param}, <b> <i> <em> <strong> <br> (no attributes), <a href> with ONLY href.
  * A '<' that does not start a tag (next char not a letter, '/', '!' or '?') is text.
  *
  * A value can land inside an attribute or an inline script, so the whole value is also checked
- * (29-REVIEW-server CR-01): `on<letters>=` anywhere → event_handler; a javascript:/vbscript:/
+ * for these: `on<letters>=` anywhere → event_handler; a javascript:/vbscript:/
  * data: scheme anywhere (entities decoded, tab/CR/LF removed) → bad_href; a straight " or a
  * backtick outside an allowed tag → attribute_breakout. Apostrophes stay legal.
- * Same rules, same order as App\Services\AdminExt\TranslationValuePolicy.
  */
 (function () {
     'use strict';
