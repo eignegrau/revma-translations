@@ -1,0 +1,10 @@
+nav:
+  home: Startseite
+  about: Über uns
+home:
+  title: Filme unter den Sternen
+  welcome: Willkommen, %name%
+  terms: Lies unsere <b>Hausregeln</b>
+form:
+  email: Deine E-Mail
+  save: Speichern

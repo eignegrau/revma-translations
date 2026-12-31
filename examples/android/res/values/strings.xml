@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav.home">Home</string>
+    <string name="nav.about">About us</string>
+    <string name="home.title">Films under the stars</string>
+    <string name="home.welcome">Welcome, {name}</string>
+    <string name="home.terms">Read our <b>house rules</b></string>
+    <string name="form.email">Your email</string>
+    <string name="form.save">Save</string>
+</resources>

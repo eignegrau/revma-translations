@@ -1,0 +1,10 @@
+nav:
+  home: Home
+  about: About us
+home:
+  title: Films under the stars
+  welcome: Welcome, %name%
+  terms: Read our <b>house rules</b>
+form:
+  email: Your email
+  save: Save

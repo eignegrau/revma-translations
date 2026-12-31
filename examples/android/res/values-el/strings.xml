@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav.home">Αρχική</string>
+    <string name="nav.about">Σχετικά με εμάς</string>
+    <string name="home.title">Ταινίες κάτω από τα αστέρια</string>
+    <string name="home.welcome">Καλώς ήρθες, {name}</string>
+    <string name="home.terms">Διάβασε τους <b>κανόνες</b> μας</string>
+    <string name="form.email">Το email σου</string>
+    <string name="form.save">Αποθήκευση</string>
+</resources>

@@ -1,0 +1,10 @@
+{
+  "@@locale": "de",
+  "nav_home": "Startseite",
+  "nav_about": "Über uns",
+  "home_title": "Filme unter den Sternen",
+  "home_welcome": "Willkommen, {name}",
+  "home_terms": "Lies unsere <b>Hausregeln</b>",
+  "form_email": "Deine E-Mail",
+  "form_save": "Speichern"
+}

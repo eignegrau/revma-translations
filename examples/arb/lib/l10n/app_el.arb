@@ -1,0 +1,10 @@
+{
+  "@@locale": "el",
+  "nav_home": "Αρχική",
+  "nav_about": "Σχετικά με εμάς",
+  "home_title": "Ταινίες κάτω από τα αστέρια",
+  "home_welcome": "Καλώς ήρθες, {name}",
+  "home_terms": "Διάβασε τους <b>κανόνες</b> μας",
+  "form_email": "Το email σου",
+  "form_save": "Αποθήκευση"
+}

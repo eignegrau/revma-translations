@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav.home">Startseite</string>
+    <string name="nav.about">Über uns</string>
+    <string name="home.title">Filme unter den Sternen</string>
+    <string name="home.welcome">Willkommen, {name}</string>
+    <string name="home.terms">Lies unsere <b>Hausregeln</b></string>
+    <string name="form.email">Deine E-Mail</string>
+    <string name="form.save">Speichern</string>
+</resources>

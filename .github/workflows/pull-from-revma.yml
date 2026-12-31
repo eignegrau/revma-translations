@@ -1,0 +1,52 @@
+# Every morning: takes the texts from Revma and, when something changed, opens a pull request with them.
+#
+# To switch it on (Settings of the repository on GitHub):
+#   1. Secrets and variables -> Actions -> Variables: REVMA_PROJECT = the short name of your project
+#   2. Actions -> General -> Workflow permissions: tick "Allow GitHub Actions to create and approve pull requests"
+# Without the variable it does nothing. No password or token of Revma is needed: these texts are public.
+name: Pull from Revma
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: pull-from-revma
+jobs:
+  pull:
+    if: ${{ vars.REVMA_PROJECT != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REVMA_PROJECT: ${{ vars.REVMA_PROJECT }}
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: texts-from-revma
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Take the texts
+        run: |
+          node bin/translations.mjs pull > "$RUNNER_TEMP/report.txt"
+          cat "$RUNNER_TEMP/report.txt"
+      - name: Open a pull request when something changed
+        run: |
+          if [ -z "$(git status --porcelain -- texts)" ]; then echo "Nothing changed."; exit 0; fi
+          # A broken text is shown in the pull request, it does not stop it.
+          node bin/translations.mjs check > "$RUNNER_TEMP/check.txt" || true
+          { echo 'Texts from Revma.'; echo; echo '```'; cat "$RUNNER_TEMP/report.txt"; echo; cat "$RUNNER_TEMP/check.txt"; echo '```'; } | head -c 60000 > "$RUNNER_TEMP/body.md"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C "$BRANCH"
+          git add -- texts
+          git commit -m 'Texts from Revma'
+          # This branch belongs to this job alone: it always holds main plus the newest texts.
+          git push --force origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --title 'Texts from Revma' --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/body.md"
+          fi

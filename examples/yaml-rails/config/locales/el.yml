@@ -1,0 +1,11 @@
+el:
+  nav:
+    home: Αρχική
+    about: Σχετικά με εμάς
+  home:
+    title: Ταινίες κάτω από τα αστέρια
+    welcome: Καλώς ήρθες, %{name}
+    terms: Διάβασε τους <b>κανόνες</b> μας
+  form:
+    email: Το email σου
+    save: Αποθήκευση

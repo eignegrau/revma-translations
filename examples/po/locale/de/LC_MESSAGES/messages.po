@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "nav.home"
+msgstr "Startseite"
+
+msgid "nav.about"
+msgstr "Über uns"
+
+msgid "home.title"
+msgstr "Filme unter den Sternen"
+
+msgid "home.welcome"
+msgstr "Willkommen, {name}"
+
+msgid "home.terms"
+msgstr "Lies unsere <b>Hausregeln</b>"
+
+msgid "form.email"
+msgstr "Deine E-Mail"
+
+msgid "form.save"
+msgstr "Speichern"
