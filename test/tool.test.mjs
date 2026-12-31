@@ -73,6 +73,29 @@ test('a file that cannot be read says which one and where', async () => {
     assert.doesNotMatch(r.out, /at .*\.js/, 'no stack');
 });
 
+test('one file that cannot be read is said, and the others are checked all the same; writing waits until it is repaired', async () => {
+    const php = (v) => `<?php\nreturn ['a' => '${v}', 'b' => 'x'];\n`;
+    const at = fresh({ 'lang/en/a.php': php('Hi'), 'lang/de/a.php': php('Hallo'), 'lang/de/b.php': "<?php\nuse App\\Kind;\nreturn [Kind::A->value => 'x'];\n" });
+    const r = await run(['check', at]);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /German \(de\): 2 of 2 texts/);
+    assert.match(r.out, /ERROR\s+lang\/de\/b\.php: Line 2: /);
+    const c = await run(['convert', at, join(at, 'out'), '--to', 'json']);
+    assert.equal(c.code, 2);
+    assert.match(c.out, /Nothing was written/);
+    assert.ok(!existsSync(join(at, 'out')));
+});
+
+test('a folder that is no known language is said, and never taken for the original', async () => {
+    const php = (v) => `<?php\nreturn ['a' => '${v}'];\n`;
+    const at = fresh({ 'lang/en/a.php': php('Hi'), 'lang/de/a.php': php('Hallo'), 'lang/de_informal/a.php': php('Na'), 'lang/zz_other/a.php': php('Zz') });
+    const r = await run(['check', at]);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /\(de-informal\): 1 of 1 texts/);
+    assert.match(r.out, /Not used[^\n]*zz_other\/a\.php/);
+    assert.equal(open(read(at)).rows['a.a'].en, 'Hi');
+});
+
 test('convert writes another type with its own placeholders, and never over somebody\'s files', async () => {
     const to = join(dir, 'laravel');
     const r = await run(['convert', 'texts', to, '--to', 'laravel-php']);

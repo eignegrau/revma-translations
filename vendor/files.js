@@ -15,7 +15,7 @@
     var F = globalThis.RevmaAdminFormats;
     var C = globalThis.RevmaAdminChecks;
 
-    var MAX_FILES = 400;
+    var MAX_FILES = 1000;
     var MAX_TOTAL = 4000000;
     var MAX_TEXTS = 20000;
     var MAX_LOCALES = 60;
@@ -50,7 +50,8 @@
         + 'ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo '
         + 'lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl '
         + 'sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu '
-        + 'ast ceb chr ckb fil fur gsw haw hsb dsb hmn kab kok lij mai mni nds nso pap pcm scn sat szl tok vec yue').split(' ')
+        + 'ace ain ang arn ast awa ban bho bpy brx cak ceb cgg chm chr ckb crh csb doi dsb enm fil frp fur gaa gom gsw haw hmn hsb jbo kaa kab kmr kok ksh lad lij '
+        + 'lfn ltg lzh mai mni mwl myv nan nds nqo nso pap pcm quc sah sat sco scn shn sma smn szl tai tlh tok tzm udm vec vls wae yue zgh zza').split(' ')
         .forEach(function (c) { CODES[c] = true; });
     // Words in ordinary file names: how-to.json is no Tongan, opt-in.json no language at all.
     var WORDS = { to: 1, no: 1, is: 1, my: 1, so: 1, he: 1, an: 1, as: 1, or: 1, na: 1, io: 1, id: 1, it: 1, la: 1 };
@@ -62,9 +63,11 @@
         var m = /^([A-Za-z]{2,3})((?:-[A-Za-z0-9]{2,8})*)$/.exec(w);
         if (!m || !CODES[m[1].toLowerCase()]) return '';
         var rest = m[2].slice(1).split('-').filter(Boolean);
+        // kab-KAB: a language without a country, as Crowdin writes it.
+        if (rest.length === 1 && rest[0] === m[1].toUpperCase() && rest[0].length === 3) rest = [];
         for (var i = 0; i < rest.length; i++) {
             if (/^r[A-Z]{2}$/.test(rest[i])) rest[i] = rest[i].slice(1);
-            if (!/^(?:[A-Za-z]{2}|\d{3}|[A-Za-z]{4}|valencia)$/i.test(rest[i])) return '';
+            if (!/^(?:[A-Za-z]{2}|\d{3}|[A-Za-z]{4}|valencia|formal|informal|latin|cyrillic)$/i.test(rest[i])) return '';
         }
         return [m[1]].concat(rest).join('-').toLowerCase();
     }
@@ -221,7 +224,7 @@
         var f = { path: cleanPath(given.path), locale: '', code: '', text: d.text, encoding: d.encoding, bom: !!d.bom };
         var doc = readFile(type, f);
         if (holdsAll(type, doc)) {
-            if (type === 'yaml-rails') doc.boxes[0].items.forEach(function (x) { if (!localeOf(x.name)) throw F.Refused('A Rails file starts with its language (de:), but this one starts with “' + x.name + '”. Choose the other YAML type for it.'); });
+            if (type === 'yaml-rails') doc.boxes[0].items.forEach(function (x) { if (!localeOf(x.name)) throw F.Refused('A Rails file starts with its language (de:), but this one starts with “' + x.name + '”, which is no language known here. If it is none, choose the other YAML type.'); });
             f.locale = '*';
             return f;
         }
@@ -238,6 +241,17 @@
         files.forEach(function (f) { localesIn(type, f).forEach(function (l) { if (known.indexOf(l) === -1) known.push(l); }); });
         if (known.indexOf('en') !== -1 || !known.length || typeOf(type).keyed || files.some(function (f) { return !f.locale; })) return known.filter(function (l) { return l.split('-')[0] === 'en'; })[0] || 'en';
         return known.filter(function (l) { return l.split('-')[0] === 'en'; })[0] || known[0];
+    }
+
+    /**
+     * Files that do not say their language are the original (messages.properties beside messages_de.properties), unless
+     * the original is there already: then nobody knows what they are, and their texts must not be taken for it.
+     */
+    function adopt(type, files, source) {
+        var open = files.filter(function (f) { return !f.locale; });
+        var twice = ['properties', 'android', 'strings', 'po'].indexOf(type) === -1 && files.some(function (f) { return f.locale === source; });
+        if (!twice) open.forEach(function (f) { f.locale = source; });
+        return twice ? open : [];
     }
 
     function localesIn(type, f) {
@@ -260,14 +274,16 @@
      * Every text of the project by alias.
      * rows: {alias: {locale: text}}, order: aliases as in the files, notes: {alias: what the file says about it},
      * at: {alias: {locale: [{file, entry}]}}, keyed: the language that is only the keys themselves ('' = none)
+     * project.unlimited: the limits are for a browser, which keeps the files; a command line does not need them.
      */
     function open(project) {
         var type = project.type;
         var t = typeOf(type);
         var files = project.files;
         if (!files.length) throw F.Refused('There are no files.');
-        if (files.length > MAX_FILES) throw F.Refused('More than ' + MAX_FILES + ' files are too many for one time.');
-        if (files.reduce(function (n, f) { return n + f.text.length; }, 0) > MAX_TOTAL) throw F.Refused('The files are larger than 4 MB together.');
+        var most = project.unlimited ? Infinity : 1;
+        if (files.length > MAX_FILES * most) throw F.Refused('More than ' + MAX_FILES + ' files are too many for one time.');
+        if (files.reduce(function (n, f) { return n + f.text.length; }, 0) > MAX_TOTAL * most) throw F.Refused('The files are larger than 4 MB together. Choose only the languages you work on.');
         var topic = topics(type, files);
         var many = type !== 'laravel-php' && type !== 'yaml-rails' && topic.some(function (x) { return x !== topic[0]; });
         var m = { type: type, source: project.source, rows: dict(), order: [], notes: dict(), at: dict(), locales: [], docs: [], topics: topic, keyed: '', others: 0 };
@@ -281,7 +297,7 @@
             m.docs[n] = doc;
             m.others += doc.others;
             if (f.locale !== '*') seen(f.locale); else localesIn(type, f).forEach(seen);
-            var prefix = type === 'laravel-php' ? topic[n] + '.' : many ? topic[n] + ':' : '';
+            var prefix = type === 'laravel-php' ? topic[n] + '.' : many && topic[n] ? topic[n] + ':' : '';
             doc.entries.forEach(function (e) {
                 var path = e.path;
                 var locale = f.locale;
@@ -289,7 +305,7 @@
                 if (!locale || !path.length) return;
                 var alias = prefix + path.join('.');
                 if (!m.rows[alias]) {
-                    if (m.order.length >= MAX_TEXTS) throw F.Refused('More than ' + MAX_TEXTS + ' texts are too many for one time.');
+                    if (m.order.length >= MAX_TEXTS * most) throw F.Refused('More than ' + MAX_TEXTS + ' texts are too many for one time.');
                     m.rows[alias] = dict();
                     m.at[alias] = dict();
                     m.order.push(alias);
@@ -314,7 +330,7 @@
                 });
             }
         }
-        if (m.locales.length > MAX_LOCALES) throw F.Refused('These files hold more than ' + MAX_LOCALES + ' languages.');
+        if (m.locales.length > MAX_LOCALES * most) throw F.Refused('These files hold more than ' + MAX_LOCALES + ' languages. Choose only those you work on.');
         var i = m.locales.indexOf(project.source);
         if (i > 0) m.locales.unshift(m.locales.splice(i, 1)[0]);
         return m;
@@ -414,7 +430,7 @@
         });
 
         // Nobody should find out on their website that a text did not arrive.
-        var back = open({ type: type, source: project.source, files: files });
+        var back = open({ type: type, source: project.source, files: files, unlimited: project.unlimited });
         known.forEach(function (c) {
             var got = back.rows[c.alias] ? back.rows[c.alias][c.locale] || '' : '';
             if (got !== c.value && !(c.value === '' && c.locale === project.source)) throw F.Refused('“' + c.alias.slice(0, 60) + '” (' + c.locale + ') could not be written into its file.');
@@ -561,7 +577,7 @@
 
     var api = {
         TYPES: TYPES, typeOf: typeOf, localeOf: localeOf, localeOfColumn: localeOfColumn, codeFor: codeFor, slotOf: slotOf, pathFor: pathFor, topicOf: topicOf,
-        detectType: detectType, take: take, sourceFor: sourceFor, localesIn: localesIn, open: open, apply: apply, exportAs: exportAs, zip: zip, pack: pack,
+        detectType: detectType, take: take, sourceFor: sourceFor, adopt: adopt, localesIn: localesIn, open: open, apply: apply, exportAs: exportAs, zip: zip, pack: pack,
         cleanPath: cleanPath, MAX_FILES: MAX_FILES, MAX_TOTAL: MAX_TOTAL,
     };
     globalThis.RevmaAdminFiles = api;

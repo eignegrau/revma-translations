@@ -20,7 +20,7 @@ The texts of your website or app in every language, as files. You can:
    ```
 
 The type and the languages are found out from your files. `ERROR` has to be fixed, `missing` still has to be translated,
-`look at` may be fine. Your files can also stay where they are: `node bin/translations.mjs check path/to/your/lang`.
+`look at` may be fine. A file that cannot be read is named with its line, and the others are still checked. Your files can also stay where they are: `node bin/translations.mjs check path/to/your/lang`.
 
 Every text has a short name, its **alias**, the same in every language:
 

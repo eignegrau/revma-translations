@@ -30,7 +30,7 @@
     var STYLES = Object.create(null);
     STYLES.laravel = re(NAMED, WEAK, COLON);
     STYLES.js = re(NAMED, LINK, WEAK);
-    STYLES.rails = re(NAMED, WEAK);
+    STYLES.rails = re(NAMED); // %d and %b are parts of a date there
     STYLES.symfony = re(NAMED, PERCENT, WEAK);
     STYLES.printf = re(NAMED, STRONG);
     STYLES.icu = re(NAMED, WEAK);
@@ -112,6 +112,33 @@
 
     function isError(issues) { return issues.some(function (i) { return ERRORS.indexOf(i) !== -1; }); }
 
+    var FORM = /^(.*[._])(zero|one|two|few|many)$/;
+    var uses = Object.create(null);
+
+    /** items.one beside items.other: the form of a plural, as Rails and i18next keep them. '' = it is none. */
+    function formIn(rows, alias) {
+        var m = FORM.exec(alias);
+        return m && rows[m[1] + 'other'] ? m[2] : '';
+    }
+
+    /** Japanese has no "one", English no "few": a form that a language does not have is not missing in it. */
+    function needed(rows, alias, locale) {
+        var form = formIn(rows, alias);
+        if (!form) return true;
+        if (!uses[locale]) {
+            try { uses[locale] = new Intl.PluralRules(locale).resolvedOptions().pluralCategories; } catch (e) { uses[locale] = ['zero', 'one', 'two', 'few', 'many']; }
+        }
+        return uses[locale].indexOf(form) !== -1;
+    }
+
+    /** "one person" and "%{count} person" are both right for one: only the number may come or go. */
+    function sameButNumber(source, value, other, style) {
+        var from = placeholders(source, style);
+        var number = placeholders(other, style).filter(function (p) { return from.indexOf(p) === -1; });
+        var rest = function (list) { return list.filter(function (p) { return !/count/i.test(p) && number.indexOf(p) === -1; }).join('\n'); };
+        return rest(from) === rest(placeholders(value, style));
+    }
+
     /**
      * Every text of one language that has something wrong with it: {alias: [issues]}.
      * opts: {source?, style?, refused?: function(value, sourceValue): boolean}
@@ -126,8 +153,11 @@
             var source = from ? row[from] : null;
             if (from && blank(source)) source = null;
             var issues;
+            if (o.style && blank(value) && !needed(rows, alias, locale)) return;
             if (blank(value) && !source) issues = Object.keys(row).some(function (l) { return !blank(row[l]); }) ? ['missing'] : [];
             else issues = check(source, value, { style: o.style, refused: !!o.refused && !blank(value) && o.refused(value, source) });
+            if (o.style && source && issues.indexOf('placeholders') !== -1 && formIn(rows, alias)
+                && sameButNumber(source, value, rows[FORM.exec(alias)[1] + 'other'][from] || '', o.style)) issues = issues.filter(function (i) { return i !== 'placeholders'; });
             if (issues.length) out[alias] = issues;
         });
         return out;
@@ -204,7 +234,7 @@
     }
 
     var api = {
-        ERRORS: ERRORS, WARNINGS: WARNINGS, STYLE_OF: STYLE_OF, FORMS: Object.keys(FORMS), check: check, language: language, sourceOf: sourceOf, isError: isError,
+        ERRORS: ERRORS, WARNINGS: WARNINGS, STYLE_OF: STYLE_OF, FORMS: Object.keys(FORMS), check: check, language: language, needed: needed, sourceOf: sourceOf, isError: isError,
         placeholders: placeholders, pieces: pieces, untagged: untagged, refusedBy: refusedBy, formOf: formOf, convert: convert, blank: blank,
     };
     globalThis.RevmaAdminChecks = api;

@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Files, Problem, check, hasFiles, languageName, open, read, write } from '../lib/project.mjs';
+import { Files, Problem, check, hasFiles, languageName, open, read, whole, write } from '../lib/project.mjs';
 import { fetchTexts, merge, unsure } from '../lib/pull.mjs';
 
 const HELP = `Translation files, by alias.
@@ -40,6 +40,12 @@ function doCheck(folder, opt, set) {
             console.log(`  ${p.issue === 'missing' ? 'missing' : p.error ? 'ERROR  ' : 'look at'}  ${p.alias}: ${p.say}${text ? ` (“${short(text)}”)` : ''}`);
         }
     }
+    if (project.broken.length) {
+        console.log('\nCannot be read, so not checked:');
+        for (const x of project.broken) console.log(`  ERROR    ${x.path}: ${x.why}`);
+        errors += project.broken.length;
+    }
+    if (project.unknown.length) console.log(`\nNot used, because the name says no language known here: ${project.unknown.map((x) => x.path).join(', ')}`);
     const bad = errors + (opt.strict ? missing : 0);
     console.log(`\n${Files.typeOf(project.type).name}: ${errors ? `${errors} to fix` : 'nothing to fix'}${missing ? `, ${missing} missing` : ''}.`);
     return bad ? 1 : 0;
@@ -49,7 +55,7 @@ function doConvert(from, to, opt) {
     if (!from || !to || !opt.to) throw new Problem('Like this: node bin/translations.mjs convert <from> <to> --to laravel-php');
     if (opt.placeholders && !(opt.placeholders in FORMS)) throw new Problem(`--placeholders is one of: ${Object.keys(FORMS).join(', ')}`);
     if (existsSync(to) && readdirSync(to).length && !opt.force) throw new Problem(`${to} is not empty. Choose another folder, or add --force to write over files with the same name.`);
-    const project = read(from, { type: opt.type, source: opt.source });
+    const project = whole(read(from, { type: opt.type, source: opt.source }));
     const m = open(project);
     try { Files.typeOf(opt.to); } catch { throw new Problem(`There is no type “${opt.to}”. Run: node bin/translations.mjs types`); }
     const form = opt.placeholders ? FORMS[opt.placeholders] : undefined;
@@ -71,7 +77,7 @@ async function doPull(name, opt, set) {
     let type = opt.type || set.type;
     // The type of the files that are there already; the simplest one for a new folder.
     if (!type) type = existsSync(folder) && hasFiles(folder) ? read(folder).type : 'json-flat';
-    const project = existsSync(folder) ? read(folder, { type, source, empty: true }) : { type, source, files: [], folder };
+    const project = existsSync(folder) ? whole(read(folder, { type, source, empty: true })) : { type, source, files: [], folder };
     const out = merge(project, texts);
     if (!opt['dry-run']) write(folder, out.files);
     for (const f of out.files) console.log(`${f.isNew ? 'new    ' : 'changed'}  ${join(folder, f.path)}`);
