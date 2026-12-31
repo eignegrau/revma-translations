@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Files, Problem, check, languageName, open, read, write } from '../lib/project.mjs';
+import { Files, Problem, check, hasFiles, languageName, open, read, write } from '../lib/project.mjs';
 import { fetchTexts, merge, unsure } from '../lib/pull.mjs';
 
 const HELP = `Translation files, by alias.
@@ -14,7 +14,8 @@ const HELP = `Translation files, by alias.
   pull [project]              the texts of a Revma project into the files   --languages en,de   --dry-run
   types                       every type and its name
 
-Also: --type <type> and --source <language>, when they cannot be found out. Settings: translations.json.`;
+Also: --type <type> and --source <language>, when they cannot be found out. A file translations.json with settings is
+possible and not needed: see README.md.`;
 
 const FORMS = { keep: '', single: 'single', double: 'double', colon: 'colon', rails: 'rails', percent: 'percent' };
 
@@ -60,15 +61,16 @@ function doConvert(from, to, opt) {
 }
 
 async function doPull(name, opt, set) {
-    const revma = set.revma || {};
     const folder = opt.folder || set.folder || 'texts';
     const texts = await fetchTexts({
-        platform: process.env.REVMA_PLATFORM || revma.platform || 'https://platform.revma.so',
-        project: name || process.env.REVMA_PROJECT || revma.project,
-        languages: opt.languages ? opt.languages.split(',') : revma.languages || [],
+        platform: process.env.REVMA_PLATFORM || 'https://platform.revma.so',
+        project: name || process.env.REVMA_PROJECT || set.project,
+        languages: opt.languages ? opt.languages.split(',') : set.languages || [],
     });
-    const type = opt.type || set.type || 'json-flat';
     const source = opt.source || set.source || texts.source;
+    let type = opt.type || set.type;
+    // The type of the files that are there already; the simplest one for a new folder.
+    if (!type) type = existsSync(folder) && hasFiles(folder) ? read(folder).type : 'json-flat';
     const project = existsSync(folder) ? read(folder, { type, source, empty: true }) : { type, source, files: [], folder };
     const out = merge(project, texts);
     if (!opt['dry-run']) write(folder, out.files);

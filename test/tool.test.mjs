@@ -124,6 +124,22 @@ test('a later pull changes only the words that differ, in every type a project c
     }
 });
 
+test('no settings are needed: a later pull finds out the type of the files that are there', async () => {
+    for (const { id } of Files.TYPES.filter((t) => t.id !== 'csv')) {
+        const at = join(dir, `found-${id}`);
+        assert.equal((await pull(at, '--type', id)).code, 0, id);
+        const r = await pull(at);
+        assert.match(r.out, /^0 new, 0 changed/m, `${id}: ${r.out}`);
+    }
+});
+
+test('the settings a person may write in translations.json', async () => {
+    const at = fresh({ 'translations.json': '{"project":"kino","languages":["de"],"folder":"mine"}' });
+    const r = await run(['pull'], { cwd: at, env });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(readdirSync(join(at, 'mine')), ['de.json']);
+});
+
 test('a new text goes behind the one it follows, comments stay, and what only the files have is kept and said', async () => {
     const at = fresh({ 'en.yaml': '# ours\nnav:\n  home: Home # the start\n  last: Last\nhome:\n  hi: Hi {name}\nold: Old\nok: OK\n', 'de.yaml': 'nav:\n  home: Start\nhome:\n  hi: Hallo {name}\nok: OK\n' });
     const dry = await pull(at, '--type', 'yaml', '--dry-run');
