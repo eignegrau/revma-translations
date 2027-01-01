@@ -16,8 +16,12 @@
 
     var MAX = 5000;
     var PLAIN = { b: 1, i: 1, em: 1, strong: 1, br: 1 };
-    // <, optional '/', name, attribute soup (quote-aware), optional '/', '>'
-    var TAG = /^<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/;
+    // <, optional '/', name, everything up to the FIRST '>' (no '<' or '>' inside a tag at all):
+    // a browser only shields '>' inside a quoted VALUE, never after a stray quote.
+    var TAG = /^<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^<>]*)>/;
+    // What may follow the name, exactly: nothing (or '/'), or ONE href with a quoted or bare value.
+    var BARE = /^[\t\n\f\r ]*\/?[\t\n\f\r ]*$/;
+    var HREF = /^[\t\n\f\r ]+href[\t\n\f\r ]*=[\t\n\f\r ]*(?:"[^"<>]*"|'[^'<>]*'|[^\t\n\f\r "'<>=`]+?)[\t\n\f\r ]*\/?[\t\n\f\r ]*$/i;
     var ATTR = /\s*([^\s=\/"'>]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g;
     var EVENT_ANYWHERE = /(?<![a-z0-9_])on[a-z]+[\t\n\f\r ]*=/i;
     var SCHEME_ANYWHERE = /(?<![a-z0-9+.\-])(?:javascript|vbscript|data):/;
@@ -73,6 +77,10 @@
                 var hv = attrs[i][1] == null ? '' : attrs[i][1].replace(/^(["'])([\s\S]*)\1$/, '$2');
                 if (!hrefOk(hv)) return fail('bad_href');
             }
+            // The lenient read above names the reason; this decides: the tag must be exactly a
+            // shape the browser and this parser read the same way.
+            var strict = (name === 'a' && !closing && attrs.length) ? HREF : BARE;
+            if (!strict.test(attrSrc)) return fail('malformed');
             text += value.slice(last, pos);
             pos += m[0].length;
             last = pos;
